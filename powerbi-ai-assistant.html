@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BI Architect — Asistente IA para Power BI</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --surface3: #22222f;
+    --border: #2a2a3a;
+    --accent: #6c63ff;
+    --accent2: #ff6b6b;
+    --accent3: #43e97b;
+    --text: #e8e8f0;
+    --text2: #9090a8;
+    --text3: #5a5a72;
+    --glow: rgba(108,99,255,0.3);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(108,99,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(108,99,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Header */
+  header {
+    position: relative;
+    z-index: 10;
+    padding: 24px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: rgba(10,10,15,0.8);
+    backdrop-filter: blur(20px);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    box-shadow: 0 0 20px var(--glow);
+  }
+
+  .logo-text {
+    font-family: 'Syne', sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  .logo-text span { color: var(--accent); }
+
+  .badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 4px 10px;
+    background: rgba(108,99,255,0.15);
+    border: 1px solid rgba(108,99,255,0.3);
+    border-radius: 20px;
+    color: var(--accent);
+    letter-spacing: 1px;
+  }
+
+  /* Main layout */
+  .app {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    grid-template-rows: auto 1fr;
+    height: calc(100vh - 73px);
+  }
+
+  /* Sidebar */
+  .sidebar {
+    grid-row: 1 / -1;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .sidebar-section {
+    padding: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text3);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 1.5px dashed var(--border);
+    border-radius: 12px;
+    padding: 28px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: rgba(108,99,255,0.02);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .upload-zone:hover, .upload-zone.dragging {
+    border-color: var(--accent);
+    background: rgba(108,99,255,0.07);
+    box-shadow: 0 0 30px rgba(108,99,255,0.1);
+  }
+
+  .upload-zone input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .upload-icon {
+    font-size: 28px;
+    margin-bottom: 10px;
+    display: block;
+  }
+
+  .upload-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .upload-sub {
+    font-size: 12px;
+    color: var(--text3);
+  }
+
+  .file-formats {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+
+  .fmt-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--surface3);
+    color: var(--text2);
+    border: 1px solid var(--border);
+  }
+
+  /* File info */
+  .file-info {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    background: var(--surface2);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    margin-top: 12px;
+  }
+
+  .file-info.visible { display: flex; }
+
+  .file-icon-box {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--accent3), #00c9a7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+
+  .file-details { flex: 1; min-width: 0; }
+  .file-name { font-size: 13px; font-weight: 500; truncate: ellipsis; overflow: hidden; white-space: nowrap; }
+  .file-meta { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  .file-clear {
+    background: none;
+    border: none;
+    color: var(--text3);
+    cursor: pointer;
+    font-size: 16px;
+    padding: 4px;
+    border-radius: 4px;
+    transition: color 0.2s;
+  }
+  .file-clear:hover { color: var(--accent2); }
+
+  /* Data preview */
+  .data-preview {
+    flex: 1;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .preview-header {
+    padding: 16px 24px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .col-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 24px 16px;
+    overflow-y: auto;
+    max-height: 160px;
+  }
+
+  .col-chip {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .col-chip:hover, .col-chip.active {
+    background: rgba(108,99,255,0.2);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .col-chip.numeric { border-left: 2px solid var(--accent3); }
+  .col-chip.categorical { border-left: 2px solid var(--accent2); }
+
+  /* Stats bar */
+  .stats-bar {
+    display: none;
+    gap: 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    margin: 0 24px 16px;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .stats-bar.visible { display: flex; }
+
+  .stat-item {
+    flex: 1;
+    padding: 10px 12px;
+    background: var(--surface2);
+    text-align: center;
+    border-right: 1px solid var(--border);
+  }
+
+  .stat-item:last-child { border-right: none; }
+  .stat-val { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700; color: var(--accent); }
+  .stat-lbl { font-size: 10px; color: var(--text3); margin-top: 2px; }
+
+  /* Main area */
+  .main {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    gap: 4px;
+    background: var(--surface);
+  }
+
+  .tab {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 14px 18px;
+    border: none;
+    background: none;
+    color: var(--text3);
+    cursor: pointer;
+    position: relative;
+    transition: color 0.2s;
+    letter-spacing: 0.3px;
+  }
+
+  .tab::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 0; right: 0;
+    height: 2px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transition: transform 0.2s;
+    border-radius: 2px 2px 0 0;
+  }
+
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); }
+  .tab.active::after { transform: scaleX(1); }
+
+  /* Tab content */
+  .tab-content { display: none; flex: 1; overflow: hidden; }
+  .tab-content.active { display: flex; flex-direction: column; }
+
+  /* Chat panel */
+  .chat-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .chat-area::-webkit-scrollbar { width: 4px; }
+  .chat-area::-webkit-scrollbar-track { background: transparent; }
+  .chat-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .welcome-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 16px;
+    padding: 40px;
+  }
+
+  .welcome-icon {
+    font-size: 48px;
+    animation: float 3s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+
+  .welcome-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  .welcome-sub {
+    font-size: 14px;
+    color: var(--text2);
+    max-width: 400px;
+    line-height: 1.6;
+  }
+
+  .quick-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 8px;
+  }
+
+  .quick-btn {
+    font-size: 12px;
+    padding: 8px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text2);
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .quick-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(108,99,255,0.1);
+  }
+
+  /* Messages */
+  .msg {
+    display: flex;
+    gap: 12px;
+    animation: slideUp 0.3s ease;
+  }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg.user { flex-direction: row-reverse; }
+
+  .msg-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .msg.user .msg-avatar {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    font-family: 'Syne', sans-serif;
+    font-size: 12px;
+  }
+
+  .msg.ai .msg-avatar {
+    background: linear-gradient(135deg, #1a1a2e, var(--surface3));
+    border: 1px solid var(--border);
+  }
+
+  .msg-bubble {
+    max-width: 75%;
+    padding: 14px 16px;
+    border-radius: 14px;
+    font-size: 13.5px;
+    line-height: 1.65;
+  }
+
+  .msg.user .msg-bubble {
+    background: linear-gradient(135deg, var(--accent), #8b7cf6);
+    color: white;
+    border-bottom-right-radius: 4px;
+  }
+
+  .msg.ai .msg-bubble {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-bottom-left-radius: 4px;
+  }
+
+  /* Code blocks */
+  .code-block {
+    margin: 10px 0;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .code-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    background: var(--surface3);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text3);
+  }
+
+  .code-copy {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text3);
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    padding: 2px 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .code-copy:hover { color: var(--accent); border-color: var(--accent); }
+
+  pre {
+    background: #0d0d14;
+    padding: 14px;
+    overflow-x: auto;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    line-height: 1.7;
+    color: #c9d1d9;
+  }
+
+  .kw { color: #ff79c6; }
+  .fn { color: #8be9fd; }
+  .str { color: #f1fa8c; }
+  .cm { color: #6272a4; }
+  .num { color: #bd93f9; }
+
+  /* Steps */
+  .steps-list { margin: 8px 0; }
+  .step-item {
+    display: flex;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    font-size: 13px;
+  }
+  .step-item:last-child { border-bottom: none; }
+  .step-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: rgba(108,99,255,0.2);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  /* Input area */
+  .input-area {
+    padding: 20px 32px 24px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .input-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    background: var(--surface2);
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 14px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .input-row:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(108,99,255,0.1);
+  }
+
+  .chat-input {
+    flex: 1;
+    background: none;
+    border: none;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    resize: none;
+    outline: none;
+    max-height: 120px;
+    line-height: 1.5;
+  }
+
+  .chat-input::placeholder { color: var(--text3); }
+
+  .send-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), #8b7cf6);
+    border: none;
+    color: white;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    transition: all 0.2s;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(108,99,255,0.3);
+  }
+
+  .send-btn:hover { transform: scale(1.05); box-shadow: 0 6px 20px rgba(108,99,255,0.4); }
+  .send-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* Charts tab */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    padding: 24px 32px;
+    overflow-y: auto;
+    flex: 1;
+  }
+
+  .chart-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: border-color 0.2s;
+  }
+
+  .chart-card:hover { border-color: rgba(108,99,255,0.3); }
+
+  .chart-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .chart-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .chart-type-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--surface3);
+    color: var(--text3);
+  }
+
+  .chart-container { position: relative; height: 200px; }
+
+  .empty-charts {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 60px;
+    color: var(--text3);
+    text-align: center;
+  }
+
+  .empty-charts-icon { font-size: 40px; opacity: 0.4; }
+  .empty-charts p { font-size: 13px; }
+
+  /* DAX tab */
+  .dax-panel {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .dax-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    animation: slideUp 0.3s ease;
+  }
+
+  .dax-card-header {
+    padding: 14px 16px;
+    background: var(--surface3);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .dax-name { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; }
+  .dax-desc { font-size: 12px; color: var(--text3); margin-top: 2px; }
+
+  /* Typing indicator */
+  .typing-indicator {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 12px 14px;
+  }
+
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: bounce 1.2s infinite;
+  }
+
+  .dot:nth-child(2) { animation-delay: 0.2s; }
+  .dot:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes bounce {
+    0%, 80%, 100% { transform: scale(0.7); opacity: 0.4; }
+    40% { transform: scale(1); opacity: 1; }
+  }
+
+  /* Scrollbar global */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { grid-row: auto; border-right: none; border-bottom: 1px solid var(--border); max-height: 280px; }
+    .charts-grid { grid-template-columns: 1fr; }
+  }
+
+  .highlight { color: var(--accent); font-weight: 600; }
+  .tag { 
+    display: inline-block;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(108,99,255,0.15);
+    color: var(--accent);
+    margin: 1px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">📊</div>
+    <div class="logo-text">BI <span>Architect</span></div>
+  </div>
+  <div class="badge">POWERED BY CLAUDE AI</div>
+</header>
+
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <div class="section-label">01 — Datos de entrada</div>
+      <div class="upload-zone" id="uploadZone">
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.json,.txt">
+        <span class="upload-icon">📁</span>
+        <div class="upload-title">Sube tu archivo de datos</div>
+        <div class="upload-sub">Arrastra aquí o haz clic</div>
+        <div class="file-formats">
+          <span class="fmt-tag">.xlsx</span>
+          <span class="fmt-tag">.xls</span>
+          <span class="fmt-tag">.csv</span>
+          <span class="fmt-tag">.json</span>
+        </div>
+      </div>
+      <div class="file-info" id="fileInfo">
+        <div class="file-icon-box">📄</div>
+        <div class="file-details">
+          <div class="file-name" id="fileName">archivo.xlsx</div>
+          <div class="file-meta" id="fileMeta">0 filas · 0 columnas</div>
+        </div>
+        <button class="file-clear" id="fileClear" title="Quitar archivo">✕</button>
+      </div>
+    </div>
+
+    <div class="data-preview">
+      <div class="preview-header">
+        <div class="section-label" style="margin:0">02 — Columnas detectadas</div>
+        <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text3)">
+          <span style="color:var(--accent3)">■</span> Num &nbsp;
+          <span style="color:var(--accent2)">■</span> Cat
+        </div>
+      </div>
+
+      <div class="stats-bar" id="statsBar">
+        <div class="stat-item">
+          <div class="stat-val" id="statRows">—</div>
+          <div class="stat-lbl">FILAS</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val" id="statCols">—</div>
+          <div class="stat-lbl">COLS</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val" id="statNum">—</div>
+          <div class="stat-lbl">NUMÉRICAS</div>
+        </div>
+      </div>
+
+      <div class="col-chips" id="colChips">
+        <div style="color:var(--text3);font-size:12px;padding:8px">Sube un archivo para ver las columnas</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main class="main">
+    <div class="tabs">
+      <button class="tab active" data-tab="chat">💬 Asistente IA</button>
+      <button class="tab" data-tab="charts">📊 Gráficos</button>
+      <button class="tab" data-tab="dax">⚡ Medidas DAX</button>
+      <button class="tab" data-tab="steps">📋 Instrucciones</button>
+    </div>
+
+    <!-- Chat Tab -->
+    <div class="tab-content active" id="tab-chat">
+      <div class="chat-area" id="chatArea">
+        <div class="welcome-state" id="welcomeState">
+          <div class="welcome-icon">🤖</div>
+          <div class="welcome-title">Tu Asistente de Power BI</div>
+          <div class="welcome-sub">
+            Sube tu archivo de datos y cuéntame qué quieres construir. 
+            Generaré medidas DAX, gráficos interactivos e instrucciones paso a paso.
+          </div>
+          <div class="quick-actions">
+            <button class="quick-btn" onclick="quickSend('Analiza mis datos y sugiere 5 medidas DAX relevantes')">⚡ Sugerir medidas DAX</button>
+            <button class="quick-btn" onclick="quickSend('Crea un dashboard completo con 2 páginas en Power BI')">📊 Dashboard completo</button>
+            <button class="quick-btn" onclick="quickSend('Crea gráficos interactivos para visualizar mis datos')">🎨 Gráficos interactivos</button>
+            <button class="quick-btn" onclick="quickSend('Explícame la estructura de mis datos y qué análisis puedo hacer')">🔍 Analizar estructura</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="input-area">
+        <div class="input-row">
+          <textarea 
+            class="chat-input" 
+            id="chatInput" 
+            placeholder="Ej: Crea un gráfico de barras comparando cobertura por región..." 
+            rows="1"
+          ></textarea>
+          <button class="send-btn" id="sendBtn" onclick="sendMessage()">➤</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Charts Tab -->
+    <div class="tab-content" id="tab-charts">
+      <div class="charts-grid" id="chartsGrid">
+        <div class="empty-charts">
+          <div class="empty-charts-icon">📈</div>
+          <p>Los gráficos aparecerán aquí cuando le pidas a la IA que los cree.</p>
+          <p style="font-size:12px;color:var(--text3)">Intenta: "Crea un gráfico de barras por región"</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- DAX Tab -->
+    <div class="tab-content" id="tab-dax">
+      <div class="dax-panel" id="daxPanel">
+        <div class="empty-charts">
+          <div class="empty-charts-icon">⚡</div>
+          <p>Las medidas DAX generadas aparecerán aquí.</p>
+          <p style="font-size:12px;color:var(--text3)">Intenta: "Crea 5 medidas DAX para mis datos"</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Steps Tab -->
+    <div class="tab-content" id="tab-steps">
+      <div class="dax-panel" id="stepsPanel">
+        <div class="empty-charts">
+          <div class="empty-charts-icon">📋</div>
+          <p>Las instrucciones paso a paso para Power BI aparecerán aquí.</p>
+          <p style="font-size:12px;color:var(--text3)">Intenta: "Dame instrucciones para crear este dashboard en Power BI"</p>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+// State
+let fileData = null;
+let columns = [];
+let numericCols = [];
+let categoricalCols = [];
+let chartInstances = [];
+let daxMeasures = [];
+let conversationHistory = [];
+
+// Tab switching
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+  });
+});
+
+// File upload
+const uploadZone = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragging'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragging'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('dragging');
+  const file = e.dataTransfer.files[0];
+  if (file) processFile(file);
+});
+
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) processFile(e.target.files[0]);
+});
+
+document.getElementById('fileClear').addEventListener('click', () => {
+  fileData = null; columns = []; numericCols = []; categoricalCols = [];
+  document.getElementById('fileInfo').classList.remove('visible');
+  document.getElementById('statsBar').classList.remove('visible');
+  document.getElementById('colChips').innerHTML = '<div style="color:var(--text3);font-size:12px;padding:8px">Sube un archivo para ver las columnas</div>';
+  fileInput.value = '';
+});
+
+function processFile(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  document.getElementById('fileName').textContent = file.name;
+  document.getElementById('fileInfo').classList.add('visible');
+
+  if (ext === 'csv' || ext === 'txt') {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const result = Papa.parse(e.target.result, { header: true, skipEmptyLines: true, dynamicTyping: true });
+      setData(result.data, file.name);
+    };
+    reader.readAsText(file);
+  } else if (ext === 'xlsx' || ext === 'xls') {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const data = XLSX.utils.sheet_to_json(ws, { defval: null });
+      setData(data, file.name);
+    };
+    reader.readAsArrayBuffer(file);
+  } else if (ext === 'json') {
+    const reader = new FileReader();
+    reader.onload = e => {
+      try { setData(JSON.parse(e.target.result), file.name); } catch(err) { alert('JSON inválido'); }
+    };
+    reader.readAsText(file);
+  }
+}
+
+function setData(data, name) {
+  fileData = data;
+  if (!data || data.length === 0) return;
+  columns = Object.keys(data[0]);
+  numericCols = columns.filter(c => typeof data[0][c] === 'number' || !isNaN(parseFloat(data[0][c])));
+  categoricalCols = columns.filter(c => !numericCols.includes(c));
+
+  document.getElementById('fileMeta').textContent = `${data.length.toLocaleString()} filas · ${columns.length} columnas`;
+  document.getElementById('statRows').textContent = data.length.toLocaleString();
+  document.getElementById('statCols').textContent = columns.length;
+  document.getElementById('statNum').textContent = numericCols.length;
+  document.getElementById('statsBar').classList.add('visible');
+
+  const chips = document.getElementById('colChips');
+  chips.innerHTML = columns.map(c => {
+    const type = numericCols.includes(c) ? 'numeric' : 'categorical';
+    return `<div class="col-chip ${type}" title="${type}">${c}</div>`;
+  }).join('');
+
+  // Add system message about the file
+  addSystemMsg(`✅ Archivo cargado: **${name}** · ${data.length.toLocaleString()} filas · ${columns.length} columnas\n\n**Columnas numéricas:** ${numericCols.join(', ')}\n**Columnas categóricas:** ${categoricalCols.join(', ')}`);
+}
+
+// Chat
+function quickSend(text) {
+  document.getElementById('chatInput').value = text;
+  sendMessage();
+}
+
+async function sendMessage() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+
+  // Hide welcome
+  document.getElementById('welcomeState').style.display = 'none';
+
+  addMsg('user', text);
+  input.value = '';
+  input.style.height = 'auto';
+
+  const typingId = addTyping();
+  document.getElementById('sendBtn').disabled = true;
+
+  // Build context
+  let dataContext = '';
+  if (fileData && fileData.length > 0) {
+    const sample = fileData.slice(0, 5);
+    dataContext = `\n\nDATOS CARGADOS:
+- Archivo con ${fileData.length} filas y ${columns.length} columnas
+- Columnas numéricas: ${numericCols.join(', ')}
+- Columnas categóricas: ${categoricalCols.join(', ')}
+- Muestra de datos (5 filas): ${JSON.stringify(sample, null, 2)}
+
+RESUMEN ESTADÍSTICO:
+${numericCols.slice(0,5).map(col => {
+  const vals = fileData.map(r => parseFloat(r[col])).filter(v => !isNaN(v));
+  const avg = vals.reduce((a,b)=>a+b,0)/vals.length;
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  return `- ${col}: min=${min.toFixed(2)}, max=${max.toFixed(2)}, avg=${avg.toFixed(2)}`;
+}).join('\n')}`;
+  }
+
+  conversationHistory.push({ role: "user", content: text + dataContext });
+
+  try {
+    const systemPrompt = `Eres un experto en Power BI, análisis de datos y visualización. El usuario tiene datos cargados y quiere ayuda con Power BI.
+
+SIEMPRE incluye en tus respuestas (según lo que pida):
+1. MEDIDAS DAX: Si el usuario pide medidas, incluye bloques con formato: [DAX_MEASURE nombre="NombreMedida" desc="descripción"] código DAX [/DAX_MEASURE]
+2. GRÁFICOS: Si el usuario pide gráficos, incluye especificaciones con formato: [CHART type="bar|line|pie|doughnut|radar|scatter" title="Título" xCol="columna" yCol="columna"] [/CHART]
+3. INSTRUCCIONES: Si el usuario pide pasos, usa formato numerado claro
+4. CÓDIGO: Usa bloques de código con lenguaje especificado
+
+Responde siempre en español. Sé específico con los nombres de columnas reales del dataset del usuario.
+Para gráficos, usa exactamente los nombres de columnas disponibles.
+Cuando generes DAX, usa los nombres de columnas reales.`;
+
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1000,
+        system: systemPrompt,
+        messages: conversationHistory
+      })
+    });
+
+    const data = await response.json();
+    removeTyping(typingId);
+
+    const aiText = data.content?.map(b => b.text || '').join('') || 'Error al obtener respuesta.';
+    conversationHistory.push({ role: "assistant", content: aiText });
+
+    // Parse and render
+    renderAIResponse(aiText);
+    parseDaxMeasures(aiText);
+    parseCharts(aiText);
+    parseSteps(aiText);
+
+  } catch(err) {
+    removeTyping(typingId);
+    addMsg('ai', '⚠️ Error al conectar con la IA. Verifica tu conexión.');
+  }
+
+  document.getElementById('sendBtn').disabled = false;
+}
+
+function renderAIResponse(text) {
+  // Remove special tags for display
+  let display = text
+    .replace(/\[DAX_MEASURE[^\]]*\]([\s\S]*?)\[\/DAX_MEASURE\]/g, (_, code) => 
+      `<div class="code-block"><div class="code-header"><span>DAX</span><button class="code-copy" onclick="copyCode(this)">Copiar</button></div><pre>${escapeHtml(code.trim())}</pre></div>`)
+    .replace(/\[CHART[^\]]*\]\[\/CHART\]/g, '<span class="tag">📊 Gráfico generado → ver pestaña Gráficos</span>')
+    .replace(/```(\w+)?\n?([\s\S]*?)```/g, (_, lang, code) =>
+      `<div class="code-block"><div class="code-header"><span>${lang || 'código'}</span><button class="code-copy" onclick="copyCode(this)">Copiar</button></div><pre>${escapeHtml(code.trim())}</pre></div>`)
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n/g, '<br>');
+  
+  addMsg('ai', display, true);
+}
+
+function parseDaxMeasures(text) {
+  const regex = /\[DAX_MEASURE name="([^"]*)" desc="([^"]*)"\]([\s\S]*?)\[\/DAX_MEASURE\]/g;
+  let match;
+  let found = false;
+  
+  while ((match = regex.exec(text)) !== null) {
+    found = true;
+    const [, name, desc, code] = match;
+    addDaxCard(name, desc, code.trim());
+  }
+
+  // Also extract DAX from code blocks if no explicit tags
+  if (!found) {
+    const codeRegex = /```dax\n?([\s\S]*?)```/gi;
+    let codeMatch;
+    while ((codeMatch = codeRegex.exec(text)) !== null) {
+      const code = codeMatch[1].trim();
+      const nameLine = code.split('\n')[0];
+      const name = nameLine.split('=')[0]?.trim() || 'Medida';
+      addDaxCard(name, 'Medida DAX generada por IA', code);
+    }
+  }
+}
+
+function addDaxCard(name, desc, code) {
+  const panel = document.getElementById('daxPanel');
+  
+  // Remove empty state
+  const empty = panel.querySelector('.empty-charts');
+  if (empty) empty.remove();
+
+  const card = document.createElement('div');
+  card.className = 'dax-card';
+  card.innerHTML = `
+    <div class="dax-card-header">
+      <div>
+        <div class="dax-name">⚡ ${escapeHtml(name)}</div>
+        <div class="dax-desc">${escapeHtml(desc)}</div>
+      </div>
+      <button class="code-copy" onclick="copyCode(this)" style="padding:5px 12px">Copiar</button>
+    </div>
+    <pre style="padding:14px;font-family:'DM Mono',monospace;font-size:12px;line-height:1.7;background:#0d0d14">${escapeHtml(code)}</pre>
+  `;
+  panel.appendChild(card);
+}
+
+function parseCharts(text) {
+  const regex = /\[CHART type="([^"]*)" title="([^"]*)" xCol="([^"]*)" yCol="([^"]*)"\]\[\/CHART\]/g;
+  let match;
+  
+  while ((match = regex.exec(text)) !== null) {
+    const [, type, title, xCol, yCol] = match;
+    if (fileData) createChart(type, title, xCol, yCol);
+  }
+
+  // Auto-generate charts if user asks for them and has data
+  if (text.toLowerCase().includes('gráfico') && fileData && fileData.length > 0) {
+    const askedForCharts = text.includes('[CHART') || 
+      text.toLowerCase().includes('genera') || 
+      text.toLowerCase().includes('crear');
+    
+    if (askedForCharts && categoricalCols.length > 0 && numericCols.length > 0) {
+      createChart('bar', `${numericCols[0]} por ${categoricalCols[0]}`, categoricalCols[0], numericCols[0]);
+      if (numericCols.length > 1) {
+        createChart('doughnut', `Distribución de ${numericCols[1]}`, categoricalCols[0], numericCols[1]);
+      }
+    }
+  }
+}
+
+function createChart(type, title, xCol, yCol) {
+  if (!fileData || !fileData.length) return;
+  
+  const grid = document.getElementById('chartsGrid');
+  const empty = grid.querySelector('.empty-charts');
+  if (empty) empty.remove();
+
+  // Aggregate data by xCol
+  const agg = {};
+  fileData.forEach(row => {
+    const key = row[xCol] || 'Sin datos';
+    const val = parseFloat(row[yCol]) || 0;
+    if (!agg[key]) agg[key] = { sum: 0, count: 0 };
+    agg[key].sum += val;
+    agg[key].count++;
+  });
+
+  // Sort and take top 10
+  const sorted = Object.entries(agg)
+    .map(([k, v]) => ({ label: k, value: v.sum / v.count }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 10);
+
+  const labels = sorted.map(d => String(d.label).substring(0, 20));
+  const values = sorted.map(d => parseFloat(d.value.toFixed(4)));
+
+  const colors = ['#6c63ff','#ff6b6b','#43e97b','#ffd93d','#4ecdc4','#a855f7','#f97316','#06b6d4','#ec4899','#84cc16'];
+
+  const card = document.createElement('div');
+  card.className = 'chart-card';
+  const canvasId = 'chart-' + Date.now();
+  card.innerHTML = `
+    <div class="chart-card-header">
+      <div class="chart-title">${escapeHtml(title)}</div>
+      <div class="chart-type-badge">${type}</div>
+    </div>
+    <div class="chart-container"><canvas id="${canvasId}"></canvas></div>
+  `;
+  grid.appendChild(card);
+
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  const isCircular = type === 'pie' || type === 'doughnut';
+  
+  new Chart(ctx, {
+    type: type,
+    data: {
+      labels,
+      datasets: [{
+        label: yCol,
+        data: values,
+        backgroundColor: isCircular ? colors : colors[0],
+        borderColor: isCircular ? colors.map(c => c) : colors[0],
+        borderWidth: isCircular ? 2 : 0,
+        borderRadius: type === 'bar' ? 6 : 0,
+        fill: type === 'line',
+        tension: 0.4,
+        pointBackgroundColor: colors[0],
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: isCircular, labels: { color: '#9090a8', font: { size: 11 }, boxWidth: 12 } },
+        tooltip: { backgroundColor: '#1a1a24', borderColor: '#2a2a3a', borderWidth: 1, titleColor: '#e8e8f0', bodyColor: '#9090a8' }
+      },
+      scales: isCircular ? {} : {
+        x: { ticks: { color: '#5a5a72', font: { size: 10 }, maxRotation: 45 }, grid: { color: 'rgba(255,255,255,0.03)' } },
+        y: { ticks: { color: '#5a5a72', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.05)' } }
+      }
+    }
+  });
+
+  // Switch to charts tab
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelector('[data-tab="charts"]').classList.add('active');
+  document.getElementById('tab-charts').classList.add('active');
+}
+
+function parseSteps(text) {
+  // Check if response contains step-by-step instructions
+  const hasSteps = /\d+\.\s/.test(text) || text.toLowerCase().includes('paso') || text.toLowerCase().includes('step');
+  if (!hasSteps) return;
+
+  const panel = document.getElementById('stepsPanel');
+  const empty = panel.querySelector('.empty-charts');
+  if (empty) empty.remove();
+
+  const card = document.createElement('div');
+  card.className = 'dax-card';
+  
+  // Parse numbered steps
+  const lines = text.split('\n').filter(l => l.trim());
+  let stepsHtml = '';
+  let stepNum = 0;
+  
+  lines.forEach(line => {
+    const stepMatch = line.match(/^(\d+)\.\s+(.+)/);
+    if (stepMatch) {
+      stepNum++;
+      stepsHtml += `
+        <div class="step-item">
+          <div class="step-num">${stepMatch[1]}</div>
+          <div>${escapeHtml(stepMatch[2]).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')}</div>
+        </div>`;
+    }
+  });
+
+  if (stepsHtml) {
+    card.innerHTML = `
+      <div class="dax-card-header">
+        <div>
+          <div class="dax-name">📋 Instrucciones para Power BI</div>
+          <div class="dax-desc">Pasos generados por IA basados en tu solicitud</div>
+        </div>
+      </div>
+      <div style="padding:16px"><div class="steps-list">${stepsHtml}</div></div>
+    `;
+    panel.appendChild(card);
+  }
+}
+
+// Message helpers
+function addMsg(role, content, isHtml = false) {
+  const area = document.getElementById('chatArea');
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  div.innerHTML = `
+    <div class="msg-avatar">${role === 'user' ? 'TÚ' : '🤖'}</div>
+    <div class="msg-bubble">${isHtml ? content : escapeHtml(content).replace(/\n/g,'<br>')}</div>
+  `;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+function addSystemMsg(text) {
+  const welcomeState = document.getElementById('welcomeState');
+  welcomeState.style.display = 'none';
+  addMsg('ai', text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g,'<br>'), true);
+}
+
+function addTyping() {
+  const area = document.getElementById('chatArea');
+  const id = 'typing-' + Date.now();
+  const div = document.createElement('div');
+  div.className = 'msg ai';
+  div.id = id;
+  div.innerHTML = `
+    <div class="msg-avatar">🤖</div>
+    <div class="msg-bubble"><div class="typing-indicator"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
+  `;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+  return id;
+}
+
+function removeTyping(id) {
+  const el = document.getElementById(id);
+  if (el) el.remove();
+}
+
+// Textarea auto-resize
+document.getElementById('chatInput').addEventListener('input', function() {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+});
+
+document.getElementById('chatInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+function copyCode(btn) {
+  const pre = btn.closest('.code-block, .dax-card').querySelector('pre');
+  if (pre) {
+    navigator.clipboard.writeText(pre.textContent);
+    btn.textContent = '✓ Copiado';
+    setTimeout(() => btn.textContent = 'Copiar', 2000);
+  }
+}
+
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+</script>
+</body>
+</html>
